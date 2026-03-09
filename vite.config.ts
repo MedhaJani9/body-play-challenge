@@ -17,5 +17,7 @@ export default defineConfig(({ mode }) => ({
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },
+    // Prevent "Invalid hook call" by ensuring a single React instance is used everywhere.
+    dedupe: ["react", "react-dom", "react/jsx-runtime"],
   },
 }));
