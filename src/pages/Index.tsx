@@ -1,21 +1,31 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Zap, MoveHorizontal, ArrowUp, Swords } from "lucide-react";
+import { Zap, MoveHorizontal, ArrowUp, Swords, Keyboard, Camera } from "lucide-react";
 import GameScreen from "@/components/GameScreen";
 import Leaderboard from "@/components/Leaderboard";
+import { Switch } from "@/components/ui/switch";
 
-const controls = [
+const poseControls = [
   { icon: ArrowUp, label: "JUMP", desc: "Squat down quickly", color: "text-accent" },
   { icon: MoveHorizontal, label: "MOVE", desc: "Lean left or right", color: "text-primary" },
   { icon: Swords, label: "PUNCH", desc: "Raise your fist up", color: "text-secondary" },
 ];
 
+const keyboardControls = [
+  { icon: ArrowUp, label: "JUMP", desc: "W / ↑ / Space", color: "text-accent" },
+  { icon: MoveHorizontal, label: "MOVE", desc: "A/D or ←/→", color: "text-primary" },
+  { icon: Swords, label: "PUNCH", desc: "F / Enter / Shift", color: "text-secondary" },
+];
+
 export default function Index() {
   const [playing, setPlaying] = useState(false);
+  const [useKeyboard, setUseKeyboard] = useState(false);
 
   if (playing) {
-    return <GameScreen onBack={() => setPlaying(false)} />;
+    return <GameScreen onBack={() => setPlaying(false)} controlMode={useKeyboard ? "keyboard" : "pose"} />;
   }
+
+  const controls = useKeyboard ? keyboardControls : poseControls;
 
   return (
     <div className="min-h-screen bg-background overflow-hidden relative">
@@ -48,8 +58,22 @@ export default function Index() {
             transition={{ duration: 2, repeat: Infinity }}
             className="mt-4 font-display text-sm text-muted-foreground"
           >
-            Control the game with your body
+            Control the game with your body — or your keyboard
           </motion.div>
+        </motion.div>
+
+        {/* Control mode toggle */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.15 }}
+          className="flex items-center gap-3 mb-8 bg-card border border-border rounded-lg px-5 py-3"
+        >
+          <Camera className={`w-4 h-4 ${!useKeyboard ? "text-primary" : "text-muted-foreground"}`} />
+          <span className={`font-arcade text-[10px] ${!useKeyboard ? "text-primary" : "text-muted-foreground"}`}>WEBCAM</span>
+          <Switch checked={useKeyboard} onCheckedChange={setUseKeyboard} />
+          <span className={`font-arcade text-[10px] ${useKeyboard ? "text-primary" : "text-muted-foreground"}`}>KEYBOARD</span>
+          <Keyboard className={`w-4 h-4 ${useKeyboard ? "text-primary" : "text-muted-foreground"}`} />
         </motion.div>
 
         {/* Controls info */}
