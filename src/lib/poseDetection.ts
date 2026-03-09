@@ -1,7 +1,8 @@
-import { PoseLandmarker, FilesetResolver, DrawingUtils } from "@mediapipe/tasks-vision";
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
-let poseLandmarker: PoseLandmarker | null = null;
+let poseLandmarker: any = null;
 let lastVideoTime = -1;
+let visionModule: any = null;
 
 export type PoseMovement = "idle" | "jump" | "left" | "right" | "punch" | "duck";
 
@@ -11,11 +12,29 @@ export interface PoseResult {
   landmarks: any[] | null;
 }
 
-export async function initPoseDetection(): Promise<PoseLandmarker> {
-  const vision = await FilesetResolver.forVisionTasks(
-    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm"
+async function loadVisionModule(): Promise<any> {
+  if (visionModule) return visionModule;
+
+  // Dynamically load mediapipe tasks-vision from CDN
+  const script = document.createElement("script");
+  script.src = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs";
+  script.type = "module";
+
+  // Use dynamic import instead of script tag
+  const module = await import(
+    /* @vite-ignore */
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs"
   );
-  poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+  visionModule = module;
+  return module;
+}
+
+export async function initPoseDetection(): Promise<any> {
+  const vision = await loadVisionModule();
+  const filesetResolver = await vision.FilesetResolver.forVisionTasks(
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm"
+  );
+  poseLandmarker = await vision.PoseLandmarker.createFromOptions(filesetResolver, {
     baseOptions: {
       modelAssetPath:
         "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
@@ -43,11 +62,6 @@ export function detectPose(video: HTMLVideoElement, timestamp: number): PoseResu
 }
 
 function analyzeMovement(landmarks: any[]): PoseResult {
-  // Key landmarks: 0=nose, 11=left_shoulder, 12=right_shoulder,
-  // 13=left_elbow, 14=right_elbow, 15=left_wrist, 16=right_wrist,
-  // 23=left_hip, 24=right_hip, 25=left_knee, 26=right_knee
-
-  const nose = landmarks[0];
   const leftShoulder = landmarks[11];
   const rightShoulder = landmarks[12];
   const leftWrist = landmarks[15];
@@ -61,17 +75,15 @@ function analyzeMovement(landmarks: any[]): PoseResult {
   const shoulderMidY = (leftShoulder.y + rightShoulder.y) / 2;
   const hipMidX = (leftHip.x + rightHip.x) / 2;
   const hipMidY = (leftHip.y + rightHip.y) / 2;
-  const kneeMidY = (leftKnee.y + rightKnee.y) / 2;
 
-  // Duck/squat detection: shoulders close to hips vertically
+  // Duck/squat detection
   const torsoHeight = hipMidY - shoulderMidY;
   if (torsoHeight < 0.12) {
     return { movement: "jump", confidence: 0.9, landmarks };
   }
 
-  // Lean detection: shoulder midpoint offset from hip midpoint
+  // Lean detection
   const leanAmount = shoulderMidX - hipMidX;
-  // Note: webcam is mirrored, so lean left in camera = lean right visually
   if (leanAmount > 0.06) {
     return { movement: "left", confidence: Math.min(Math.abs(leanAmount) * 5, 1), landmarks };
   }
@@ -79,7 +91,7 @@ function analyzeMovement(landmarks: any[]): PoseResult {
     return { movement: "right", confidence: Math.min(Math.abs(leanAmount) * 5, 1), landmarks };
   }
 
-  // Punch detection: wrist extends far forward (low z) or far from shoulder
+  // Punch detection
   const leftPunch = leftShoulder.y - leftWrist.y;
   const rightPunch = rightShoulder.y - rightWrist.y;
   if (leftPunch > 0.15 || rightPunch > 0.15) {
