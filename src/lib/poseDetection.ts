@@ -15,16 +15,9 @@ export interface PoseResult {
 async function loadVisionModule(): Promise<any> {
   if (visionModule) return visionModule;
 
-  // Dynamically load mediapipe tasks-vision from CDN
-  const script = document.createElement("script");
-  script.src = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs";
-  script.type = "module";
-
-  // Use dynamic import instead of script tag
-  const module = await import(
-    /* @vite-ignore */
-    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs"
-  );
+  // Dynamically load mediapipe tasks-vision from CDN to avoid duplicate React bundling
+  const url = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs";
+  const module = await (Function('return import("' + url + '")')() as Promise<any>);
   visionModule = module;
   return module;
 }
